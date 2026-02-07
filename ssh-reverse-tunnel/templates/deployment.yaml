@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ssh-reverse-tunnel.fullname" . }}
+  labels:
+    {{- include "ssh-reverse-tunnel.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ssh-reverse-tunnel.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ssh-reverse-tunnel.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      containers:
+        - name: tunnel
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            # Dynamische Node-IP für Traefik-Tunneling
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            # Basis Konfiguration aus der values.yaml
+            - name: REMOTE_HOST
+              value: {{ .Values.config.remoteHost | quote }}
+            - name: REMOTE_PORT
+              value: {{ .Values.config.remotePort | quote }}
+            - name: REMOTE_USER
+              value: {{ .Values.config.remoteUser | quote }}
+            # Passphrase aus dem Secret
+            - name: SSH_PASSPHRASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "ssh-reverse-tunnel.fullname" . }}-secret
+                  key: passphrase
+            # Alle -R Port-Weiterleitungen als ein String
+            - name: TUNNEL_FORWARDS
+              value: >-
+                {{- range .Values.forwards }}
+                -R {{ .remote }}:{{ .targetHost }}:{{ .targetPort }}
+                {{- end }}
+          volumeMounts:
+            # Wir mounten das Secret an einen neutralen Ort
+            - name: ssh-key-volume
+              mountPath: /etc/ssh-secret
+              readOnly: true
+      volumes:
+        - name: ssh-key-volume
+          secret:
+            secretName: {{ include "ssh-reverse-tunnel.fullname" . }}-secret
+            # 0400 reicht hier, da das Skript die Datei nach /root/.ssh kopiert
+            defaultMode: 0400

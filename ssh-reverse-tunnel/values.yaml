@@ -1,0 +1,30 @@
+image:
+  repository: frankhennige/ssh-reverse-tunnel
+  tag: ""  # defaults to Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+config:
+  remoteHost: "194.55.12.60"
+  remotePort: "2222"
+  remoteUser: "root"
+
+ssh:
+  # Insert private key
+  privateKey: |
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    ...
+  # Insert passphrase if any
+  passphrase: ""
+
+# Tunnel List: -R <remote_port>:<target_host>:<target_port>
+forwards:
+  #- { remote: 444,    targetHost: "192.168.86.141", targetPort: 443 }
+  - { remote: 6443,    targetHost: "192.168.86.141", targetPort: 6443 }  # Kubectl
+  - { remote: 50000,    targetHost: "192.168.86.141", targetPort: 50000 }  # Talos
+  - { remote: 22,    targetHost: "192.168.86.2", targetPort: 22 }  # server
+  - { remote: 23,    targetHost: "192.168.86.152", targetPort: 23 }  # gitlab
+  - { remote: 80,    targetHost: "traefik.traefik.svc.cluster.local", targetPort: 80 }  # Traefik
+  - { remote: 443,    targetHost: "traefik.traefik.svc.cluster.local", targetPort: 443 }  # Traefik
+  - { remote: 3389,    targetHost: "192.168.86.112", targetPort: 3389 }  # Dev
+  #- { remote: 10050, targetHost: "localhost", targetPort: 10050 }
+  #- { remote: 10051, targetHost: "zabbix-srv", targetPort: 10051 }
