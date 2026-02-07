@@ -9,11 +9,12 @@ config:
   remoteUser: "root"
 
 ssh:
-  # Insert private key
-  privateKey: |
-    -----BEGIN OPENSSH PRIVATE KEY-----
-    ...
-  # Insert passphrase if any
+  # Name of the existing secret containing 'tunnel_key' and optionally 'passphrase'.
+  # This secret is usually managed externally (e.g., via SOPS).
+  existingSecret: "ssh-reverse-tunnel-secret"
+  
+  # Fallback: If existingSecret is empty, these values are used to generate a secret.
+  privateKey: ""
   passphrase: ""
 
 # Tunnel List: -R <remote_port>:<target_host>:<target_port>

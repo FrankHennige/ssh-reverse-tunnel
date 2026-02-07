@@ -16,7 +16,9 @@ spec:
       labels:
         {{- include "ssh-reverse-tunnel.selectorLabels" . | nindent 8 }}
       annotations:
+        {{- if not .Values.ssh.existingSecret }}
         checksum/config: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
     spec:
       containers:
         - name: tunnel
@@ -39,8 +41,9 @@ spec:
             - name: SSH_PASSPHRASE
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "ssh-reverse-tunnel.fullname" . }}-secret
+                  name: {{ default (printf "%s-secret" (include "ssh-reverse-tunnel.fullname" .)) .Values.ssh.existingSecret }}
                   key: passphrase
+                  optional: true
             # Alle -R Port-Weiterleitungen als ein String
             - name: TUNNEL_FORWARDS
               value: >-
@@ -55,6 +58,6 @@ spec:
       volumes:
         - name: ssh-key-volume
           secret:
-            secretName: {{ include "ssh-reverse-tunnel.fullname" . }}-secret
+            secretName: {{ default (printf "%s-secret" (include "ssh-reverse-tunnel.fullname" .)) .Values.ssh.existingSecret }}
             # 0400 reicht hier, da das Skript die Datei nach /root/.ssh kopiert
             defaultMode: 0400

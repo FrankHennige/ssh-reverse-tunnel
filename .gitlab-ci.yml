@@ -73,4 +73,6 @@ deploy:
   tags:
     - talos
   script:
-    - sops -d secrets.yaml | helm upgrade -i --create-namespace -n ssh-reverse-tunnel ssh-reverse-tunnel ./ssh-reverse-tunnel -f ssh-reverse-tunnel/values.yaml -f -
+    - kubectl create namespace ssh-reverse-tunnel || true
+    - kubectl -n ssh-reverse-tunnel apply -f secrets.yaml
+    - helm upgrade -i -n ssh-reverse-tunnel ssh-reverse-tunnel ./ssh-reverse-tunnel -f ssh-reverse-tunnel/values.yaml
