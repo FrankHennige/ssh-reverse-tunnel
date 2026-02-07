@@ -1,11 +1,20 @@
 stages:
+  - test
+  - secret-detection
   - build
   - push
   - deploy
 
+sast:
+  stage: test
+include:
+- template: Security/SAST.gitlab-ci.yml
+- template: Security/Secret-Detection.gitlab-ci.yml
 variables:
-  REGISTRY: "registry.hennige-it.de"
-  CI_REGISTRY_IMAGE: "registry.hennige-it.de/home/kubernetes/ssh-reverse-tunnel"
+  SECRET_DETECTION_ENABLED: 'true'
+secret_detection:
+  stage: secret-detection
+
 
 .docker_common: &docker_common
   image: docker:29.1.2-cli
@@ -29,32 +38,6 @@ build_image:
   artifacts:
     paths:
       - image.tar
-
-push_image: &push_image
-  <<: *docker_common
-  stage: push
-  dependencies:
-    - build_image
-  script:
-    - docker tag $CI_COMMIT_SHA $CI_REGISTRY_IMAGE:latest
-    - docker tag $CI_COMMIT_SHA $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
-    - docker push $CI_REGISTRY_IMAGE:latest
-    - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_TAG == null'
-
-push_image_with_tags:
-  <<: *push_image
-  stage: push
-  script:
-    - docker tag $CI_COMMIT_SHA $CI_REGISTRY_IMAGE:${CI_COMMIT_TAG%.*}
-    - docker tag $CI_COMMIT_SHA $CI_REGISTRY_IMAGE:${CI_COMMIT_TAG%%.*}
-    - docker tag $CI_COMMIT_SHA $CI_REGISTRY_IMAGE:${CI_COMMIT_TAG}
-    - docker push $CI_REGISTRY_IMAGE:${CI_COMMIT_TAG%.*}
-    - docker push $CI_REGISTRY_IMAGE:${CI_COMMIT_TAG%%.*}
-    - docker push $CI_REGISTRY_IMAGE:${CI_COMMIT_TAG}
-  rules:
-    - if: '$CI_COMMIT_TAG =~ /^\d+\.\d+\.\d+$/'
 
 push_docker_io: &push_docker_io
   <<: *docker_common
