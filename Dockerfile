@@ -1,4 +1,4 @@
-FROM alpine:3.18
+FROM alpine:3.23
 RUN apk add --no-cache autossh bash openssh-client
 RUN mkdir -p /root/.ssh
 COPY ./src/start_tunnel.sh /start_tunnel.sh
