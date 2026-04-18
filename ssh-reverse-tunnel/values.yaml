@@ -32,5 +32,5 @@ forwards:
   - { remote: 3389,    targetHost: "dev", targetPort: 3389 }  # Dev
   #- { remote: 10050, targetHost: "localhost", targetPort: 10050 }
   #- { remote: 10051, targetHost: "zabbix-srv", targetPort: 10051 }
-  - { remote: 4317,    targetHost: "docker", targetPort: 4317 }  # Otel>docker
-  - { remote: 4318,    targetHost: "docker", targetPort: 4318 }  # Otel>docker
+  - { remote: 4317,    targetHost: "mail.hennige-it.de", targetPort: 4317 }  # Otel>docker
+  - { remote: 4318,    targetHost: "mail.hennige-it.de", targetPort: 4318 }  # Otel>docker
