@@ -17,7 +17,7 @@ secret_detection:
 
 
 .docker_common: &docker_common
-  image: docker:29.4.3-cli
+  image: docker:29.5.2-cli
   services:
     - docker:latest
   before_script:
