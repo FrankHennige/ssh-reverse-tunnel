@@ -23,7 +23,7 @@ forwards:
   #- { remote: 6443,    targetHost: "talos.lan", targetPort: 6443 }  # Kubectl
   #- { remote: 50000,    targetHost: "talos.lan", targetPort: 50000 }  # Talos
   - { remote: 22,    targetHost: "server", targetPort: 22 }  # server
-  # - { remote: 23,    targetHost: "192.168.86.152", targetPort: 23 }  # gitlab
+  - { remote: 23,    targetHost: "dev.lan", targetPort: 22 }  # dev
   #- { remote: 24,    targetHost: "server.lan", targetPort: 22 }  # gitlab
   - { remote: 80,    targetHost: "traefik.traefik.svc.cluster.local", targetPort: 80 }  # Traefik
   - { remote: 443,    targetHost: "traefik.traefik.svc.cluster.local", targetPort: 443 }  # Traefik
