@@ -16,7 +16,7 @@ jobs:
       - name: Install git + node
         run: apk add --no-cache git nodejs
       - name: Checkout (full history)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Gitleaks detect (blocking)
@@ -30,7 +30,7 @@ jobs:
       - name: Install git + node
         run: apk add --no-cache git nodejs
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Trivy misconfig (report-only)
         run: trivy fs --scanners misconfig --exit-code 0 --severity HIGH,CRITICAL --format table .
 
@@ -50,7 +50,7 @@ jobs:
     steps:
       - name: Install deps
         run: apk add --no-cache git nodejs docker-cli
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Docker-Login (Repo-Secret DOCKER_AUTH_CONFIG)
         run: |
           mkdir -p $HOME/.docker
