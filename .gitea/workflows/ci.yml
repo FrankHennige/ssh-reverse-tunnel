@@ -49,7 +49,7 @@ jobs:
       DOCKER_HOST: tcp://docker:2375
     steps:
       - name: Install deps
-        run: apk add --no-cache git nodejs docker-cli
+        run: apk add --no-cache git nodejs docker-cli docker-cli-buildx
       - uses: actions/checkout@v7
       - name: Docker-Login (Repo-Secret DOCKER_AUTH_CONFIG)
         run: |
