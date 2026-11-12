@@ -55,6 +55,13 @@ jobs:
         run: |
           mkdir -p $HOME/.docker
           echo '${{ secrets.DOCKER_AUTH_CONFIG }}' > $HOME/.docker/config.json
+      - name: Wait for dind daemon
+        run: |
+          for i in $(seq 1 60); do
+            docker info >/dev/null 2>&1 && { echo "dockerd ready after ~${i}s"; exit 0; }
+            sleep 1
+          done
+          echo "dockerd not ready after 60s" >&2; exit 1
       - name: Build
         run: docker build -t ssh-reverse-tunnel:${{ github.sha }} --provenance=false .
       - name: Push (main -> latest + sha)
