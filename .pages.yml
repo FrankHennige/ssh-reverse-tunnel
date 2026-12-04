@@ -1,0 +1,4 @@
+# Publish settings for the org-wide "Pages" workflow (Hennige-IT/ci).
+# Pinning the prefix keeps the docs URL stable even if the repository is
+# renamed or moved to another namespace.
+prefix: ssh-reverse-tunnel

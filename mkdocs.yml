@@ -1,0 +1,84 @@
+# MkDocs configuration — builds with MkDocs (Material for MkDocs) AND Zensical.
+#
+# Deliberately "boring" on purpose: only Python-Markdown core extensions,
+# pymdownx superfences (for Mermaid diagrams) and the `search` plugin. No
+# MkDocs-only plugins, so the same file is understood by Zensical (the static
+# site generator from the Material for MkDocs team) without changes.
+#
+# Publishing: the org-wide scoped workflow "Pages" (kept in the `ci` repo of
+# the hosting organisation) builds this site on every push to `main` that
+# touches docs/**, mkdocs.yml, requirements-docs.txt or .pages.yml and syncs
+# it to https://docs.hennige-it.de/<prefix>/  (prefix: see .pages.yml).
+# The workflow is organisation-scoped: the org hosting this repository needs
+# its own copy of the scoped workflow and the S3 secrets.
+
+site_name: SSH Reverse Tunnel
+site_description: >-
+  Autossh-based SSH reverse tunnel, packaged as a minimal Docker image and a
+  Helm chart for Kubernetes. Expose services behind NAT or a firewall through
+  a publicly reachable jump host — without a VPN.
+site_url: https://docs.hennige-it.de/ssh-reverse-tunnel/
+
+repo_name: Hennige-IT/ssh-reverse-tunnel
+repo_url: https://git.hennige-it.de/Hennige-IT/ssh-reverse-tunnel
+# Gitea's web editor route for the current page (MkDocs accepts absolute URLs).
+edit_uri: https://git.hennige-it.de/Hennige-IT/ssh-reverse-tunnel/_edit/main/docs/
+
+copyright: >-
+  Content licensed under
+  <a href="https://opensource.org/license/mit/">MIT</a> —
+  Project by Hennige-IT
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Overview: index.md
+  - How it works: how-it-works.md
+  - Installation: installation.md
+  - Configuration: configuration.md
+  - Security: security.md
+  - Troubleshooting: troubleshooting.md
+  - Development: development.md
