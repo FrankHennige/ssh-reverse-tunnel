@@ -1,5 +1,10 @@
 # SSH Reverse Tunnel
 
+!!! note "Canonical repository"
+    This project lives at <https://git.hennige-it.de/Hennige-IT/ssh-reverse-tunnel>.
+    Copies on other forges (e.g. GitHub) are read-only mirrors — issues and
+    pull requests belong on the forge.
+
 A minimal Docker image and Helm chart that keep a **persistent SSH reverse
 tunnel** (`autossh`) from a Kubernetes cluster or Docker host to a publicly
 reachable jump host. It lets you reach services that sit behind NAT, a
