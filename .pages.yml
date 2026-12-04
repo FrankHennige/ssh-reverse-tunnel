@@ -2,3 +2,9 @@
 # Pinning the prefix keeps the docs URL stable even if the repository is
 # renamed or moved to another namespace.
 prefix: ssh-reverse-tunnel
+
+# Metadata for the automatically generated root index of docs.hennige-it.de
+# (toolbox tool `docs-index`): shown on the overview card. `hidden: true`
+# would keep the site off the index while staying reachable.
+title: SSH Reverse Tunnel
+description: "Docker-Image und Helm-Chart für einen persistenten autossh-Reverse-Tunnel aus dem Kubernetes-Cluster oder von einem Docker-Host zum Jump-Host – ohne VPN, ohne eingehende Ports."
