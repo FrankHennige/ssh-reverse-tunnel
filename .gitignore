@@ -1,1 +1,3 @@
 /.idea
+# generated documentation site (mkdocs / zensical)
+site/
