@@ -1,5 +1,9 @@
 # SSH Reverse Tunnel
 
+> **Canonical repository:** <https://git.hennige-it.de/Hennige-IT/ssh-reverse-tunnel>
+> — this project lives on our own forge. Any copy on GitHub is a **read-only
+> mirror**; issues and pull requests are handled on the forge.
+
 [![CI](https://git.hennige-it.de/Hennige-IT/ssh-reverse-tunnel/actions/workflows/ci.yml/badge.svg?branch=main)](https://git.hennige-it.de/Hennige-IT/ssh-reverse-tunnel/actions?workflow=ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Docker Pulls](https://img.shields.io/docker/pulls/frankhennige/ssh-reverse-tunnel)](https://hub.docker.com/r/frankhennige/ssh-reverse-tunnel)
