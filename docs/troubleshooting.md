@@ -39,11 +39,12 @@ flowchart TD
 
 `ssh` resolves forward targets **inside the pod**. With the default cluster
 DNS settings every lookup walks five search domains before trying the name as
-written; external names can take seconds or fail under load. The fix is a
-per-pod DNS policy with `ndots:1` and short timeouts:
+written; external names can take seconds or fail under load. Since chart
+version **0.1.3** the Deployment ships a DNS policy with `ndots:1` and short
+timeouts. If you run the image outside the chart, add the equivalent to your
+pod spec:
 
 ```yaml
-# add to the Deployment's pod spec (GitOps layer / chart patch)
 spec:
   template:
     spec:

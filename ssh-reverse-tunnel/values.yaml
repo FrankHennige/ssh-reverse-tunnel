@@ -4,33 +4,29 @@ image:
   pullPolicy: IfNotPresent
 
 config:
-  remoteHost: "194.55.12.60"
+  # Jump host to connect to — see docs/installation.md ("Prepare the jump host").
+  remoteHost: "jump.example.com"
   remotePort: "2222"
-  remoteUser: "root"
+  remoteUser: "tunnel"
 
 ssh:
-  # Name of the existing secret containing 'tunnel_key' and optionally 'passphrase'.
-  # This secret is usually managed externally (e.g., via SOPS).
+  # Name of an existing Secret containing 'tunnel_key' and optionally 'passphrase'.
+  # Takes precedence over privateKey/passphrase below. The Secret itself belongs in
+  # your cluster (kubectl create secret …) or your GitOps repo — never in this repository.
   existingSecret: "ssh-reverse-tunnel-secret"
-  
-  # Fallback: If existingSecret is empty, these values are used to generate a secret.
+
+  # Fallback: If existingSecret is empty, these values are used to generate a Secret.
   privateKey: ""
   passphrase: ""
 
-# Tunnel List: -R <remote_port>:<target_host>:<target_port>
+# Tunnel list: each entry becomes -R <remote>:<targetHost>:<targetPort>.
+# 'remote' may carry a bind address on the jump host:
+#   "127.0.0.1:8080"  loopback only (put a reverse proxy in front)
+#   "0.0.0.0:22"      all interfaces (needs GatewayPorts clientspecified + permitlisten)
 forwards:
-  #- { remote: 444,    targetHost: "192.168.86.141", targetPort: 443 }
-  #- { remote: 6443,    targetHost: "talos.lan", targetPort: 6443 }  # Kubectl
-  #- { remote: 50000,    targetHost: "talos.lan", targetPort: 50000 }  # Talos
-  - { remote: 22,    targetHost: "server", targetPort: 22 }  # server
-  - { remote: 23,    targetHost: "dev.lan", targetPort: 22 }  # dev
-  #- { remote: 24,    targetHost: "server.lan", targetPort: 22 }  # gitlab
-  - { remote: 80,    targetHost: "traefik.traefik.svc.cluster.local", targetPort: 80 }  # Traefik
-  - { remote: 443,    targetHost: "traefik.traefik.svc.cluster.local", targetPort: 443 }  # Traefik
-  #- { remote: "[::]:443", targetHost: "traefik.traefik.svc.cluster.local", targetPort: 443 }
-  #- { remote: "[::]:80",  targetHost: "traefik.traefik.svc.cluster.local", targetPort: 80 }
-  - { remote: 3389,    targetHost: "dev", targetPort: 3389 }  # Dev
-  #- { remote: 10050, targetHost: "localhost", targetPort: 10050 }
-  #- { remote: 10051, targetHost: "zabbix-srv", targetPort: 10051 }
-  - { remote: 4317,    targetHost: "mail.hennige-it.de", targetPort: 4317 }  # Otel>docker
-  - { remote: 4318,    targetHost: "mail.hennige-it.de", targetPort: 4318 }  # Otel>docker
+  # Public: SSH into a server that is only reachable from the tunnel pod
+  - { remote: "0.0.0.0:22",    targetHost: "server.example.internal", targetPort: 22 }
+  # Private: cluster ingress, fronted by a reverse proxy on the jump host
+  - { remote: "127.0.0.1:8080", targetHost: "traefik.traefik.svc.cluster.local", targetPort: 80 }
+  # Host-network service via the node IP placeholder (chart injects status.hostIP)
+  #- { remote: "127.0.0.1:10250", targetHost: "NODE_IP", targetPort: 10250 }

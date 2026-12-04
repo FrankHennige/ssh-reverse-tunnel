@@ -114,7 +114,8 @@ a knob for it.
 
 ## DNS resolution inside the pod
 
-The pod uses the cluster's DNS (`ClusterFirst`). Forwards to cluster-internal
-names work out of the box; external names may feel slow because of the
-default `ndots:5` search list. If you see lookup failures in the logs, see
+The pod uses the cluster's DNS (`ClusterFirst`) with a tuned resolver
+configuration (`ndots:1`, `timeout:3`, `attempts:3`) so that external forward
+targets are not sent through the whole search list first. If you still see
+lookup failures in the logs, see
 [Troubleshooting → DNS](troubleshooting.md#could-not-resolve-hostname).
