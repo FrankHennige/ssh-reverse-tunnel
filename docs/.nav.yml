@@ -1,0 +1,15 @@
+# Navigation order — one file per directory is possible.
+#
+# append_unmatched: every page or folder NOT listed below is appended
+# automatically at the end (alphabetically). Add a page under docs/ and it
+# shows up in the sidebar without touching any file here. Sub-directories
+# inherit this unless they carry their own .nav.yml.
+append_unmatched: true
+nav:
+  - index.md
+  - how-it-works.md
+  - installation.md
+  - configuration.md
+  - security.md
+  - troubleshooting.md
+  - development.md
