@@ -130,7 +130,13 @@ history is the baseline tag `v0.1.3` (the state that was open-sourced).
 ## Documentation workflow
 
 `docs/` is plain Markdown with Mermaid diagrams in fenced `mermaid` blocks —
-they render on the forge, on GitHub and in the built site. Keep `mkdocs.yml`
+they render on the forge, on GitHub and in the built site. The Mermaid runtime
+is **vendored** (`docs/assets/javascripts/mermaid.min.js`, loaded through
+`extra_javascript`) instead of Material's default CDN fetch from unpkg.com, so
+the site has no third-party dependency and works in networks that block CDNs.
+To update it, download the UMD build of the current `mermaid@11` release
+(<https://unpkg.com/mermaid@11/dist/mermaid.min.js>), replace the file and
+note the version in `mkdocs.yml`. Keep `mkdocs.yml`
 free of MkDocs-only plugins so that Zensical can build the same configuration.
 The org-wide *Pages* workflow publishes the site to
 `https://docs.hennige-it.de/<prefix>/` on every push to `main` that touches
