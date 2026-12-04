@@ -55,6 +55,14 @@ theme:
 plugins:
   - search
 
+# Mermaid is vendored on purpose: Material for MkDocs otherwise fetches it from
+# unpkg.com at run time (third-party CDN, blocked in some networks = empty
+# diagrams). Material skips the CDN as soon as the global `mermaid` exists.
+# Update: https://unpkg.com/mermaid@11/dist/mermaid.min.js (currently 11.17.2,
+# MIT) -> docs/assets/javascripts/mermaid.min.js; see docs/development.md.
+extra_javascript:
+  - assets/javascripts/mermaid.min.js
+
 markdown_extensions:
   - abbr
   - admonition
