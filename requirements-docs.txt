@@ -1,0 +1,3 @@
+# Repo-spezifische MkDocs-Plugins/Pins — der Pages-Workflow (Hennige-IT/ci) installiert
+# diese Datei ueber das Toolbox-Set; Renovate pflegt die Pins.
+mkdocs-awesome-nav==3.3.0

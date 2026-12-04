@@ -129,6 +129,11 @@ history is the baseline tag `v0.1.3` (the state that was open-sourced).
 
 ## Documentation workflow
 
+Navigation is **not** maintained by hand: the order lives in `docs/.nav.yml`
+(`awesome-nav`, also understood natively by Zensical); every page or folder
+you add under `docs/` is appended automatically, so a new page needs no entry
+anywhere. The same works per sub-directory with its own `.nav.yml`.
+
 `docs/` is plain Markdown with Mermaid diagrams in fenced `mermaid` blocks —
 they render on the forge, on GitHub and in the built site. The Mermaid runtime
 is **vendored** (`docs/assets/javascripts/mermaid.min.js`, loaded through

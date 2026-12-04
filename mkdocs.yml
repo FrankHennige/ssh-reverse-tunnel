@@ -54,6 +54,10 @@ theme:
 
 plugins:
   - search
+  # Navigation comes from docs/.nav.yml (one file per directory is possible):
+  # listed entries in the given order, everything else — new pages, new
+  # folders — is appended automatically. Supported natively by Zensical.
+  - awesome-nav
 
 # Mermaid is vendored on purpose: Material for MkDocs otherwise fetches it from
 # unpkg.com at run time (third-party CDN, blocked in some networks = empty
@@ -81,12 +85,3 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
-
-nav:
-  - Overview: index.md
-  - How it works: how-it-works.md
-  - Installation: installation.md
-  - Configuration: configuration.md
-  - Security: security.md
-  - Troubleshooting: troubleshooting.md
-  - Development: development.md
