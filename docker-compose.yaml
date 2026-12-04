@@ -5,11 +5,11 @@ services:
     volumes:
       - ./tunnel.key:/etc/ssh-secret/tunnel_key:ro
     environment:
-      - REMOTE_HOST=194.55.12.60
+      - REMOTE_HOST=jump.example.com
       - REMOTE_PORT=2222
-      - REMOTE_USER=root
-      # - SSH_PASSPHRASE=dein_passwort_falls_noetig
-      - NODE_IP=127.0.0.1  # Simuliert die Host-IP
-      - TUNNEL_FORWARDS=-R 8080:localhost:80
-      #- TUNNEL_FORWARDS=-R 80:NODE_IP:80 -R 443:NODE_IP:443 -R 3389:192.168.1.50:3389
+      - REMOTE_USER=tunnel
+      # - SSH_PASSPHRASE=change-me        # only for passphrase-protected keys
+      - NODE_IP=127.0.0.1  # replaces the NODE_IP placeholder in TUNNEL_FORWARDS
+      - TUNNEL_FORWARDS=-R 127.0.0.1:8080:host.docker.internal:80
+      #- TUNNEL_FORWARDS=-R 80:NODE_IP:80 -R 443:NODE_IP:443
     restart: unless-stopped

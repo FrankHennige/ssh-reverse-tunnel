@@ -20,6 +20,18 @@ spec:
         checksum/config: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
         {{- end }}
     spec:
+      # Short-circuit the cluster DNS search list: forward targets are often
+      # external names (or FQDNs) and ndots:5 makes every lookup walk all
+      # search domains first, which surfaced as chronic lookup failures.
+      dnsPolicy: ClusterFirst
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
+          - name: timeout
+            value: "3"
+          - name: attempts
+            value: "3"
       containers:
         - name: tunnel
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
