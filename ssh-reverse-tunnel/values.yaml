@@ -19,6 +19,16 @@ ssh:
   privateKey: ""
   passphrase: ""
 
+# Pod/container hardening. The image runs as root (the start script writes to
+# /root/.ssh), so runAsNonRoot is not available — drop everything else.
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+
 # Tunnel list: each entry becomes -R <remote>:<targetHost>:<targetPort>.
 # 'remote' may carry a bind address on the jump host:
 #   "127.0.0.1:8080"  loopback only (put a reverse proxy in front)

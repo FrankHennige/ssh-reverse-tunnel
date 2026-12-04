@@ -1,3 +1,4 @@
+/.git
 /.idea
-# generated documentation site (mkdocs / zensical)
 site/
+release-next/

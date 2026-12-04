@@ -1,0 +1,8 @@
+# Documented suppressions for `trivy config` (blocking at HIGH/CRITICAL in CI).
+# Keep each entry with a reason and a follow-up; remove it when the cause is fixed.
+
+# The image intentionally runs as root: the start script copies the mounted
+# read-only Secret key into /root/.ssh (ssh refuses group/world-readable keys).
+# A non-root image needs a writable HOME plus fsGroup/defaultMode changes to
+# the Secret volume — tracked as a follow-up, not a regression to block on.
+DS-0002

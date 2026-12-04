@@ -12,9 +12,13 @@
 │   ├── values.yaml
 │   └── templates/
 │       ├── _helpers.tpl
-│       ├── deployment.yaml       # env from config.* and forwards[], Secret volume
+│       ├── deployment.yaml       # env from config.* and forwards[], Secret volume, DNS + securityContext
 │       └── secret.yaml           # only rendered when ssh.existingSecret is empty
-├── .gitea/workflows/ci.yml       # gitleaks, trivy misconfig, build & push
+├── .gitea/workflows/ci.yml       # version -> build -> checks -> Quality Gate (PR) / publish (main)
+├── .gitea/scripts/capture-next-release.js  # semantic-release plugin: version + notes -> release-next/
+├── .releaserc.yml                # semantic-release rules (read-only dry-run in CI)
+├── .commitlintrc.json            # Conventional Commits rules (enforced on pull requests)
+├── .trivyignore                  # documented misconfig suppressions (trivy config is blocking)
 ├── docs/                         # this documentation
 ├── mkdocs.yml                    # builds with MkDocs (Material) and Zensical
 └── .pages.yml                    # docs publish prefix
@@ -37,6 +41,20 @@ helm lint ssh-reverse-tunnel
 helm template test ssh-reverse-tunnel -f ssh-reverse-tunnel/values.yaml
 helm install test ssh-reverse-tunnel --namespace ssh-reverse-tunnel --dry-run --debug
 
+# Misconfiguration scan (same gate as CI; Helm chart gets rendered)
+trivy config --severity HIGH,CRITICAL --exit-code 1 .
+
+# Commit messages (same rules as CI)
+npx --yes --package @commitlint/cli --package @commitlint/config-conventional \
+  commitlint --from origin/main --to HEAD
+
+# Workflow file
+actionlint .gitea/workflows/ci.yml
+
+# Would this merge produce a release? (read-only)
+npx --yes --package semantic-release --package @semantic-release/commit-analyzer \
+  --package @semantic-release/release-notes-generator semantic-release --dry-run
+
 # Documentation (MkDocs)
 pip install mkdocs-material
 mkdocs serve --strict
@@ -48,24 +66,35 @@ zensical serve
 
 ## CI pipeline
 
-`.gitea/workflows/ci.yml` runs on pull requests, pushes to `main`, semver tags
-and manual dispatch:
+`.gitea/workflows/ci.yml` follows the organisation's standard flow
+**version → build → checks → Quality Gate (pull request) / publish (main)**.
+All jobs run in the pinned CI toolbox image; the runner's Docker daemon is
+reached through its socket (no `dind` service).
 
 | Job | When | What | Gate |
 |-----|------|------|------|
-| `gitleaks` | all events | `gitleaks detect` over the **full history** (`fetch-depth: 0`) | blocking |
-| `trivy-misconfig` | all events | `trivy fs --scanners misconfig` on Dockerfile, chart and workflows | report-only today; will become blocking |
-| `build-push` | push to `main`, semver tags | Builds the image (`--provenance=false`) and pushes to Docker Hub | blocking |
+| `version` | push to `main` | `semantic-release --dry-run` — computes the next version and release notes from Conventional Commits (`.releaserc.yml`), **read-only**, result passed on as artifact | – |
+| `build` | PR + push to `main` | Builds the image and pushes it as `:<full commit SHA>` (OCI labels version/revision/source) | blocking |
+| `gitleaks` | PR | secret scan over the **full history** | blocking |
+| `trivy-misconfig` | PR | `trivy config` on Dockerfile and the rendered chart, HIGH/CRITICAL | blocking (`.trivyignore` holds documented exceptions) |
+| `shellcheck` | PR | lint of `src/start_tunnel.sh` | blocking |
+| `helm-lint` | PR | `helm lint` + `helm template` | blocking |
+| `commit-msg` | PR | `commitlint` over every commit in the PR (`origin/main..HEAD`) | blocking |
+| `Quality Gate` | PR | aggregates the jobs above; usable as required status check | blocking |
+| `publish` | push to `main` with releasable commits | `vX.Y.Z` tag on the merge commit, Gitea release with the notes, image aliases from the tested `:<sha>` image, moving git tag `latest` | blocking |
 
-Image tags produced by `build-push`:
+Repository settings the publish job needs (owner): secret
+`RELEASE_GITEA_TOKEN` (token of the user named in variable `RELEASE_USER`)
+and secret `DOCKER_AUTH_CONFIG` (Docker Hub login for build and publish).
 
-| Trigger | Tags |
-|---------|------|
-| push to `main` | `latest`, `<full commit SHA>` |
-| tag `X.Y.Z` | `X.Y.Z`, `X.Y`, `X` |
+Image tags:
 
-`DOCKER_AUTH_CONFIG` is a repository secret (Docker Hub credentials in the
-format written by `docker login`).
+| Tag | Meaning |
+|-----|---------|
+| `:<sha>` | the artifact a pipeline built and tested — canonical reference |
+| `vX.Y.Z` | immutable release (same digest as the `:<sha>` image of the merge commit) |
+| `vX.Y`, `vX` | moving minor/major aliases |
+| `latest` | most recent release |
 
 ## Commit and pull-request conventions
 
@@ -80,14 +109,23 @@ format written by `docker login`).
 
 ## Release
 
-1. Merge the change into `main` (image `latest` + SHA tag is built).
-2. Update `ssh-reverse-tunnel/Chart.yaml`: bump `version` (chart) and set
-   `appVersion` to the commit SHA whose image the chart should pull by
-   default.
-3. Tag the merge commit: `git tag -a X.Y.Z -m "X.Y.Z" && git push origin X.Y.Z`.
-   The CI publishes the semver image tags.
-4. Users upgrade with `helm upgrade` (see
-   [Installation → Upgrade](installation.md#upgrade)).
+Releases are automatic. Nothing to tag or bump by hand:
+
+1. Merges into `main` carry Conventional Commit subjects (`feat:`, `fix:`,
+   `ci:`, `chore(deps):`, …). Pull requests are checked by `commitlint`.
+2. On the push to `main`, the `version` job derives the next version from the
+   commits since the last `v*` tag — `feat` → minor, `fix`/`ci`/`chore(deps)`
+   → patch, `BREAKING CHANGE:`/`!` → major (pre-1.0: minor). Commits of type
+   `docs`, `chore`, `refactor` or `test` alone do not create a release.
+3. `publish` tags the merge commit `vX.Y.Z`, creates the Gitea release with
+   the generated notes, points the image aliases at the tested `:<sha>`
+   image and moves the `latest` tag. Re-runs are idempotent; an existing tag
+   on a different commit is never overwritten.
+
+The chart version in `ssh-reverse-tunnel/Chart.yaml` is maintained by hand
+and does not have to match the release number; the release version is carried
+by the git tag and the image tags. The starting point of the automatic
+history is the baseline tag `v0.1.3` (the state that was open-sourced).
 
 ## Documentation workflow
 
