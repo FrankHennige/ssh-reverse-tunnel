@@ -1,0 +1,23 @@
+---
+# Versions-Berechnung + Release-Notes — NUR LESEND. Der `version`-Job der CI
+# ruft `semantic-release --dry-run`; das lokale Plugin schreibt Version und
+# Notes nach release-next/ (Job-Output/Artifact fuer den publish-Job). Es wird
+# nichts nach Git geschrieben: kein chore(release)-Commit, kein CHANGELOG im
+# Repo (Org-Muster Shop/Sitekit, Frank 30.11./01.12.2026). Veroeffentlicht der
+# publish-Job: vX.Y.Z-Tag auf den Merge-Commit, Gitea-Release mit den Notes,
+# Image-Aliasse aus dem getesteten :<sha>-Image, Git-Tag `latest`.
+# Chart.yaml bleibt statisch; die Release-Version tragen Git-Tag und Image-Tags.
+# releaseRules: chore(deps)/ci -> Patch (Renovate- und CI-Commits releasen nicht Major).
+branches:
+  - main
+plugins:
+  - - "@semantic-release/commit-analyzer"
+    - releaseRules:
+        - type: chore
+          scope: deps
+          release: patch
+        - type: ci
+          release: patch
+  - "@semantic-release/release-notes-generator"
+  - - "./.gitea/scripts/capture-next-release.js"
+    - dir: release-next

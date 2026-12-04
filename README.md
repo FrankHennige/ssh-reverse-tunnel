@@ -59,8 +59,10 @@ can reach — typically cluster-internal services.
 - **Helm chart included** — a `Deployment` plus either a chart-managed
   `Secret` or your existing `Secret` (`existingSecret`); forwards are a list
   in `values.yaml`.
-- **CI with security gates** — gitleaks (full history), trivy misconfiguration
-  scanning, image build and push to Docker Hub on every merge to `main`.
+- **CI with security gates and automatic releases** — every pull request runs
+  gitleaks (full history), trivy misconfiguration scanning, shellcheck, helm
+  lint and commitlint; merges to `main` are released automatically from
+  Conventional Commits (`vX.Y.Z` tag, Gitea release notes, image aliases).
 
 ## Quickstart
 
@@ -105,7 +107,7 @@ docker run -d --name tunnel --restart unless-stopped \
 
 The prebuilt image is published as
 [`frankhennige/ssh-reverse-tunnel`](https://hub.docker.com/r/frankhennige/ssh-reverse-tunnel)
-(`latest`, one tag per commit SHA, semver tags on release).
+(`:<sha>` per commit, `vX.Y.Z`/`vX.Y`/`vX` per release, `latest`).
 
 ## How it works
 

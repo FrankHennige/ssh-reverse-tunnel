@@ -9,6 +9,8 @@ chmod 700 /root/.ssh
 
 if [ -f /etc/ssh-secret/tunnel_key ]; then
     cp /etc/ssh-secret/tunnel_key /root/.ssh/tunnel_key
+    # Ensure a trailing newline (keys from --from-literal often lack one).
+    # shellcheck disable=SC1003
     sed -i '$a\' /root/.ssh/tunnel_key
     chmod 600 /root/.ssh/tunnel_key
     echo "SSH-Key erfolgreich nach /root/.ssh kopiert."
@@ -19,25 +21,30 @@ fi
 
 # --- HOST IP HANDLING ---
 # Ersetze den Platzhalter NODE_IP durch die tatsächliche IP des Cluster-Nodes
-if [ ! -z "$NODE_IP" ]; then
+if [ -n "$NODE_IP" ]; then
     echo "Node-IP erkannt: $NODE_IP. Passe Tunnel-Konfiguration an..."
-    TUNNEL_FORWARDS=$(echo $TUNNEL_FORWARDS | sed "s/NODE_IP/$NODE_IP/g")
+    TUNNEL_FORWARDS="${TUNNEL_FORWARDS//NODE_IP/$NODE_IP}"
 fi
 
 # --- VERSCHLÜSSELTER KEY (PASSPHRASE) ---
-if [ ! -z "$SSH_PASSPHRASE" ]; then
+if [ -n "$SSH_PASSPHRASE" ]; then
     echo "Verschlüsselter Key erkannt. Starte SSH-Agent..."
+    # Single quotes on purpose: the helper must expand the variable at run time.
+    # shellcheck disable=SC2016
     echo 'echo $SSH_PASSPHRASE' > /tmp/askpass.sh
     chmod +x /tmp/askpass.sh
     export DISPLAY=:0.0
     export SSH_ASKPASS=/tmp/askpass.sh
 
-    eval $(ssh-agent -s)
+    # shellcheck disable=SC2046
+    eval "$(ssh-agent -s)"
     setsid ssh-add /root/.ssh/tunnel_key </dev/null
 fi
 
 # --- TUNNEL STARTEN ---
 echo "Starte autossh Verbindung zu $REMOTE_USER@$REMOTE_HOST..."
+# TUNNEL_FORWARDS stays unquoted on purpose (word splitting = one -R per token).
+# shellcheck disable=SC2086
 exec autossh \
     -M 0 \
     -N \

@@ -38,12 +38,15 @@ ssh:
   passphrase: ""               # fallback passphrase for the chart-managed Secret
 
 forwards: []                   # list of {remote, targetHost, targetPort}
+
+podSecurityContext: {}          # pod-level (default: seccompProfile RuntimeDefault)
+securityContext: {}             # container-level (default: no privilege escalation, drop ALL)
 ```
 
 | Key | Default | Notes |
 |-----|---------|-------|
 | `image.repository` | `frankhennige/ssh-reverse-tunnel` | Any registry mirror works. |
-| `image.tag` | `""` | `""` → `appVersion` of the chart. Pin a SHA or semver tag for production. |
+| `image.tag` | `""` | `""` → `appVersion` of the chart. Pin a release tag (`vX.Y.Z`) or a commit SHA for production. |
 | `image.pullPolicy` | `IfNotPresent` | |
 | `config.remoteHost` / `remotePort` / `remoteUser` | `""` | All three are mandatory; the pod crash-loops without them. |
 | `ssh.existingSecret` | `""` in the chart, `ssh-reverse-tunnel-secret` in the shipped `values.yaml` | Takes precedence over `privateKey`/`passphrase`. |
@@ -104,13 +107,19 @@ forwards:
 | `ssh.privateKey` / `ssh.passphrase` with chart-managed Secret | yes — via the `checksum/config` annotation |
 | Contents of an **existing** Secret (`kubectl apply` of the Secret itself) | **no** — run `kubectl -n <ns> rollout restart deploy/ssh-reverse-tunnel` |
 
-## Resource limits, probes, node selection
+## Security context, resources, probes, node selection
 
-The chart is intentionally small and does not (yet) expose `resources`,
-`nodeSelector`, `tolerations` or probes as values. `autossh` idles at a few
-MiB of RAM and negligible CPU. If you need any of these, patch the
-`Deployment` with a strategic merge in your GitOps layer until the chart grows
-a knob for it.
+The chart sets a hardened baseline by default — `seccompProfile:
+RuntimeDefault` on the pod and `allowPrivilegeEscalation: false` plus
+`capabilities: drop: [ALL]` on the container — both overridable via
+`podSecurityContext` / `securityContext`. `autossh` and `ssh` need no
+capabilities. `runAsNonRoot` is not available because the image runs as root
+(see [Security](security.md#pod-hardening)).
+
+`resources`, `nodeSelector`, `tolerations` and probes are not (yet) exposed
+as values. `autossh` idles at a few MiB of RAM and negligible CPU. If you
+need any of these, patch the `Deployment` with a strategic merge in your
+GitOps layer until the chart grows a knob for it.
 
 ## DNS resolution inside the pod
 

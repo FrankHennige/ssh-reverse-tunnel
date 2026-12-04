@@ -1,81 +1,347 @@
 name: ci
 
+# CI-, Quality- und Release-Pipeline — Org-Standard (Frank 30.11./01.12.2026,
+# Muster Shop/Sitekit): version (nur lesend) -> build -> [checks parallel] ->
+# Quality Gate (PR) / publish (main). KEIN Release-Commit, kein Tag-Run.
+#
+# Trigger:
+#   - Pull Request: build -> checks -> Quality Gate (Branch Protection kann
+#     `ci / Quality Gate` als Required-Check erzwingen).
+#   - Push auf main: version (semantic-release --dry-run) berechnet Version +
+#     Notes, build schiebt das :<sha>-Image, publish veroeffentlicht bei
+#     releasbaren Commits: vX.Y.Z-Tag auf den Merge-Commit, Gitea-Release,
+#     Image-Aliasse (vX.Y.Z/vX.Y/vX/latest) aus dem getesteten :<sha>-Image,
+#     dann Git-Tag `latest`.
+#
+# Voraussetzungen (Owner): Repo-Secret RELEASE_GITEA_TOKEN (Release-Token,
+# Token-Owner = Repo-Variable RELEASE_USER) + Repo-Secret DOCKER_AUTH_CONFIG
+# (docker login). Ohne RELEASE_*/ faellt publish mit klarer Meldung rot.
+#
+# Jobs laufen im CI-Toolbox-Image frankhennige/ci (Tools vorinstalliert,
+# Digest-Pin; Renovate hebt den Pin mit). Der Runner bindet seinen Docker-
+# Daemon-Socket in den Job-Container — kein dind-Service noetig.
+
 on:
-  pull_request:
+  pull_request: {}
   push:
     branches: [main]
-    tags: ['[0-9]+.[0-9]+.[0-9]+']
-  workflow_dispatch:
+  workflow_dispatch: {}
+
+env:
+  APP_IMAGE: frankhennige/ssh-reverse-tunnel
 
 jobs:
-  gitleaks:
+  # ================================================================ version
+  # Versions-Berechnung + Release-Notes NUR LESEND (semantic-release --dry-run,
+  # Regeln in .releaserc.yml, Ausgabe via .gitea/scripts/capture-next-release.js
+  # nach release-next/). Kein Release-Commit, kein Changelog im Repo.
+  version:
     runs-on: ubuntu-latest
     container:
-      image: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+      image: frankhennige/ci:1.4.0@sha256:3bf63aed964bc4d8004132565c29f84892e46ee1877a2b7c33270870d6d0f450
+    outputs:
+      version: ${{ steps.capture.outputs.version }}
     steps:
-      - name: Install git + node
-        run: apk add --no-cache git nodejs
-      - name: Checkout (full history)
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Gitleaks detect (blocking)
-        run: gitleaks detect --source . --no-banner --report-format json --report-path gitleaks-report.json
+      - name: "semantic-release --dry-run (naechste Version + Notes nach release-next/)"
+        id: capture
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          mkdir -p release-next
+          npx --yes \
+            --package semantic-release \
+            --package @semantic-release/commit-analyzer \
+            --package @semantic-release/release-notes-generator \
+            semantic-release --dry-run
+          if [ ! -f release-next/version ]; then
+            echo "version=" >> "$GITHUB_OUTPUT"
+            echo "Kein Release: keine releasbaren Commits seit dem letzten v*-Tag."
+          else
+            echo "version=$(cat release-next/version)" >> "$GITHUB_OUTPUT"
+            echo "Naechstes Release: v$(cat release-next/version)"
+          fi
+      - name: Upload release-next (Version + Release-Notes)
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-next
+          path: |
+            release-next/version
+            release-next/notes.md
+          if-no-files-found: ignore
+
+  # =================================================================== build
+  # Docker-Image bauen + push als SHA-Tag (PR und main). Kanonisch ist das
+  # getestete :<sha>-Artefakt; Aliasse macht erst publish.
+  build:
+    runs-on: ubuntu-latest
+    needs: [version]
+    container:
+      image: frankhennige/ci:1.4.0@sha256:3bf63aed964bc4d8004132565c29f84892e46ee1877a2b7c33270870d6d0f450
+    concurrency:
+      group: image-build
+      cancel-in-progress: false
+    steps:
+      - name: Wait for Docker daemon
+        run: |
+          i=0
+          until docker info >/dev/null 2>&1; do
+            i=$((i+1))
+            [ "$i" -ge 60 ] && { echo 'docker daemon not ready after 120s'; exit 1; }
+            sleep 2
+          done
+      - uses: actions/checkout@v7
+      - name: Docker login
+        env:
+          DOCKER_AUTH_JSON: ${{ secrets.DOCKER_AUTH_CONFIG }}
+        run: |
+          set -eu
+          mkdir -p "$HOME/.docker"
+          printf '%s' "$DOCKER_AUTH_JSON" > "$HOME/.docker/config.json"
+      - name: "Build + push Image (SHA-Tag; BuildKit Registry-Cache aus :latest)"
+        env:
+          GIT_SHA: ${{ github.sha }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          APP_TAG="${APP_IMAGE}:${GIT_SHA}"
+          IMAGE_VERSION="$(echo "${GIT_SHA}" | cut -c1-7)"
+          [ -n "${VERSION}" ] && IMAGE_VERSION="v${VERSION}"
+          echo "Baue Image mit VERSION=${IMAGE_VERSION}"
+          for attempt in 1 2 3; do
+            # :latest ist der Registry-Cache (gegatetes Release) — kein --cache-to,
+            # kein ungegatetes :main-Alias.
+            if docker buildx build \
+              --provenance=false --sbom=false \
+              --label org.opencontainers.image.version="${IMAGE_VERSION}" \
+              --label org.opencontainers.image.revision="${GIT_SHA}" \
+              --label org.opencontainers.image.source="https://git.hennige-it.de/Hennige-IT/ssh-reverse-tunnel" \
+              --cache-from type=registry,ref="${APP_IMAGE}:latest" \
+              --tag "${APP_TAG}" --load . && docker push "${APP_TAG}"; then
+              break
+            fi
+            [ "$attempt" -ge 3 ] && { echo 'build/push endgueltig fehlgeschlagen'; exit 1; }
+            echo "build/push fehlgeschlagen (Versuch ${attempt}/3), Retry in 10s"
+            sleep 10
+          done
+
+  # ============================================================ checks (PR)
+  gitleaks:
+    if: "${{ github.event_name == 'pull_request' }}"
+    runs-on: ubuntu-latest
+    container:
+      image: frankhennige/ci:1.4.0@sha256:3bf63aed964bc4d8004132565c29f84892e46ee1877a2b7c33270870d6d0f450
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: "Gitleaks (gesamte Historie, blocking)"
+        run: gitleaks detect --source . --no-banner --exit-code 1
 
   trivy-misconfig:
+    if: "${{ github.event_name == 'pull_request' }}"
     runs-on: ubuntu-latest
     container:
-      image: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+      image: frankhennige/ci:1.4.0@sha256:3bf63aed964bc4d8004132565c29f84892e46ee1877a2b7c33270870d6d0f450
     steps:
-      - name: Install git + node
-        run: apk add --no-cache git nodejs
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Trivy misconfig (report-only)
-        run: trivy fs --scanners misconfig --exit-code 0 --severity HIGH,CRITICAL --format table .
-
-  build-push:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push'
-    container:
-      image: alpine:3.24
-    services:
-      docker:
-        image: docker:dind
-        options: --privileged
-        env:
-          DOCKER_TLS_CERTDIR: ""
-    env:
-      DOCKER_HOST: tcp://docker:2375
-    steps:
-      - name: Install deps
-        run: apk add --no-cache git nodejs docker-cli docker-cli-buildx
       - uses: actions/checkout@v7
-      - name: Docker-Login (Repo-Secret DOCKER_AUTH_CONFIG)
+      - name: "Trivy Misconfiguration (HIGH/CRITICAL blocking; Helm-Chart wird gerendert)"
         run: |
-          mkdir -p $HOME/.docker
-          echo '${{ secrets.DOCKER_AUTH_CONFIG }}' > $HOME/.docker/config.json
-      - name: Wait for dind daemon
+          set -euo pipefail
+          trivy config --skip-version-check --timeout 15m \
+            --severity HIGH,CRITICAL --exit-code 1 --format table .
+
+  shellcheck:
+    if: "${{ github.event_name == 'pull_request' }}"
+    runs-on: ubuntu-latest
+    container:
+      image: frankhennige/ci:1.4.0@sha256:3bf63aed964bc4d8004132565c29f84892e46ee1877a2b7c33270870d6d0f450
+    steps:
+      - uses: actions/checkout@v7
+      - name: shellcheck (entrypoint script)
+        run: shellcheck src/start_tunnel.sh
+
+  helm-lint:
+    if: "${{ github.event_name == 'pull_request' }}"
+    runs-on: ubuntu-latest
+    container:
+      image: frankhennige/ci:1.4.0@sha256:3bf63aed964bc4d8004132565c29f84892e46ee1877a2b7c33270870d6d0f450
+    steps:
+      - uses: actions/checkout@v7
+      - name: Helm lint + render
         run: |
-          for i in $(seq 1 60); do
-            docker info >/dev/null 2>&1 && { echo "dockerd ready after ~${i}s"; exit 0; }
-            sleep 1
+          set -euo pipefail
+          helm lint ssh-reverse-tunnel
+          helm template ssh-reverse-tunnel ssh-reverse-tunnel --namespace ssh-reverse-tunnel >/dev/null
+
+  commit-msg:
+    if: "${{ github.event_name == 'pull_request' }}"
+    runs-on: ubuntu-latest
+    container:
+      image: frankhennige/ci:1.4.0@sha256:3bf63aed964bc4d8004132565c29f84892e46ee1877a2b7c33270870d6d0f450
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: "commitlint (Conventional Commits; origin/main..HEAD)"
+        run: |
+          set -euo pipefail
+          commitlint --version
+          git fetch -q origin main
+          echo "commitlint: origin/main..HEAD ($(git rev-list --count origin/main..HEAD) Commits)"
+          commitlint --from origin/main --to HEAD
+
+  # =================================================================== gate
+  quality-gate:
+    name: Quality Gate
+    if: "${{ github.event_name == 'pull_request' }}"
+    needs: [build, gitleaks, trivy-misconfig, shellcheck, helm-lint, commit-msg]
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Quality Gate: alle noetigen Jobs muessen gruen sein"
+        run: |
+          echo "Job-Ergebnisse: ${{ toJSON(needs.*.result) }}"
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ]; then
+            echo "::error::Mindestens ein Pflicht-Job ist fehlgeschlagen (siehe Ergebnisliste)."
+            exit 1
+          fi
+          if [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "::error::Ein Pflicht-Job wurde abgebrochen."
+            exit 1
+          fi
+          if [ "${{ contains(needs.*.result, 'skipped') }}" = "true" ]; then
+            echo "::error::Ein Pflicht-Job wurde uebersprungen - if-Bedingung pruefen."
+            exit 1
+          fi
+          echo "Quality Gate: alle Jobs gruen."
+
+  # ============================================================== publish
+  # Auf main-Push mit releasbaren Commits (die MR-Pipeline IST das Quality
+  # Gate): vX.Y.Z-Tag auf den Merge-Commit, Gitea-Release mit den Notes aus
+  # dem version-Job, Image-Aliasse registry-seitig aus dem GETESTETEN
+  # :<sha>-Image, dann Git-Tag `latest` (HEAD-Guard). Idempotent fuer Re-Runs.
+  publish:
+    if: ${{ github.event_name == 'push' && needs.version.outputs.version != '' }}
+    needs: [build, version]
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    container:
+      image: frankhennige/ci:1.4.0@sha256:3bf63aed964bc4d8004132565c29f84892e46ee1877a2b7c33270870d6d0f450
+    env:
+      GITEA_URL: https://git.hennige-it.de
+      REPO: Hennige-IT/ssh-reverse-tunnel
+      RELEASE_USER: ${{ vars.RELEASE_USER }}
+      GITEA_TOKEN: ${{ secrets.RELEASE_GITEA_TOKEN }}
+    steps:
+      - name: Docker login
+        env:
+          DOCKER_AUTH_JSON: ${{ secrets.DOCKER_AUTH_CONFIG }}
+        run: |
+          set -eu
+          mkdir -p "$HOME/.docker"
+          printf '%s' "$DOCKER_AUTH_JSON" > "$HOME/.docker/config.json"
+      - name: Wait for Docker daemon
+        run: |
+          i=0
+          until docker info >/dev/null 2>&1; do
+            i=$((i+1))
+            [ "$i" -ge 60 ] && { echo 'docker daemon not ready after 120s'; exit 1; }
+            sleep 2
           done
-          echo "dockerd not ready after 60s" >&2; exit 1
-      - name: Build
-        run: docker build -t ssh-reverse-tunnel:${{ github.sha }} --provenance=false .
-      - name: Push (main -> latest + sha)
-        if: github.ref == 'refs/heads/main'
+      - name: Download release-next (Version + Release-Notes)
+        uses: actions/download-artifact@v8
+        with:
+          name: release-next
+          path: ./
+      - name: "Release veroeffentlichen: v*-Tag + Gitea-Release + Image-Aliasse + latest-Tag"
         run: |
-          docker tag ssh-reverse-tunnel:${{ github.sha }} docker.io/frankhennige/ssh-reverse-tunnel:latest
-          docker tag ssh-reverse-tunnel:${{ github.sha }} docker.io/frankhennige/ssh-reverse-tunnel:${{ github.sha }}
-          docker push docker.io/frankhennige/ssh-reverse-tunnel:latest
-          docker push docker.io/frankhennige/ssh-reverse-tunnel:${{ github.sha }}
-      - name: Push (Semver-Tag)
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          V=${GITHUB_REF_NAME}
-          for t in "${V%.*}" "${V%%.*}" "$V"; do
-            docker tag ssh-reverse-tunnel:${{ github.sha }} docker.io/frankhennige/ssh-reverse-tunnel:$t
-            docker push docker.io/frankhennige/ssh-reverse-tunnel:$t
+          set -euo pipefail
+          : "${RELEASE_USER:?RELEASE_USER (Repo-Variable) ist nicht gesetzt}"
+          : "${GITEA_TOKEN:?RELEASE_GITEA_TOKEN (Repo-Secret) ist nicht gesetzt}"
+          VERSION="${{ needs.version.outputs.version }}"
+          TAG="v${VERSION}"
+          SHA="${{ github.sha }}"
+          case "${VERSION}" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "ERROR: '${VERSION}' ist kein Semver - kein Release." >&2; exit 1;;
+          esac
+          VFILE="release-next/version"; NFILE="release-next/notes.md"
+          [ -f "${VFILE}" ] || VFILE="version"
+          [ -f "${NFILE}" ] || NFILE="notes.md"
+          for f in "${VFILE}" "${NFILE}"; do
+            [ -f "${f}" ] || { echo "::error::${f} fehlt (Artifact des version-Jobs)"; exit 1; }
           done
+          [ "$(cat "${VFILE}")" = "${VERSION}" ] || { echo "::error::Version-Artefakt inkonsistent"; exit 1; }
+
+          git config --global user.name "gitea-release-bot"
+          git config --global user.email "release@hennige-it.de"
+          git init -q .
+          git remote add origin "https://${RELEASE_USER}:${GITEA_TOKEN}@${GITEA_URL#https://}/${REPO}.git"
+          git fetch -q --depth 1 origin "${SHA}"
+
+          # 1) vX.Y.Z-Tag auf den Merge-Commit (KEIN Release-Commit). Vorhandene
+          #    Tags werden nie ueberschrieben - Clash auf anderem Commit = Stopp.
+          if git ls-remote --exit-code --refs origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            EXISTING="$(git ls-remote --refs origin "refs/tags/${TAG}" | cut -f1)"
+            if [ "${EXISTING}" = "${SHA}" ]; then
+              echo "${TAG} existiert bereits auf ${SHA} (Re-Run)."
+            else
+              echo "::error::${TAG} existiert bereits auf ${EXISTING}, sollte auf ${SHA} - kein Ueberschreiben."
+              exit 1
+            fi
+          else
+            git tag "${TAG}" FETCH_HEAD
+            git push -q origin "refs/tags/${TAG}"
+            echo "${TAG} -> ${SHA} gesetzt."
+          fi
+
+          # 2) Gitea-Release mit den Notes aus dem version-Job
+          API="${GITEA_URL}/api/v1/repos/${REPO}"
+          if curl -fsS -H "Authorization: token ${GITEA_TOKEN}" "${API}/releases/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} existiert bereits (Re-Run)."
+          else
+            jq -n --arg tag "${TAG}" --arg sha "${SHA}" --rawfile body "${NFILE}" \
+              '{tag_name: $tag, target_commitish: $sha, name: $tag, body: $body, draft: false, prerelease: false}' \
+              > /tmp/release.json
+            curl -fsS -X POST \
+              -H "Authorization: token ${GITEA_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d @/tmp/release.json \
+              "${API}/releases" >/dev/null
+            rm -f /tmp/release.json
+            echo "Gitea-Release ${TAG} angelegt."
+          fi
+
+          # 3) Image-Aliasse registry-seitig aus dem getesteten :<sha>-Image
+          docker manifest inspect "${APP_IMAGE}:${SHA}" >/dev/null
+          docker buildx imagetools create \
+            -t "${APP_IMAGE}:${TAG}" \
+            -t "${APP_IMAGE}:latest" \
+            -t "${APP_IMAGE}:v${VERSION%.*}" \
+            -t "${APP_IMAGE}:v${VERSION%%.*}" \
+            "${APP_IMAGE}:${SHA}"
+          for T in "${TAG}" latest "v${VERSION%.*}" "v${VERSION%%.*}"; do
+            FOUND=0
+            for i in $(seq 1 30); do
+              if docker manifest inspect "${APP_IMAGE}:${T}" >/dev/null 2>&1; then FOUND=1; break; fi
+              echo "Warte auf ${APP_IMAGE}:${T} (Versuch $i/30) ..."; sleep 10
+            done
+            [ "$FOUND" = "1" ] || { echo "ERROR: Alias ${APP_IMAGE}:${T} fehlt in der Registry."; exit 1; }
+          done
+
+          # 4) Git-Tag `latest` NACH den Image-Aliassen auf den Merge-Commit
+          #    (HEAD-Guard: nur verschieben, wenn dieser Commit noch main-HEAD ist).
+          HEAD_SHA="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "${HEAD_SHA}" != "${SHA}" ]; then
+            echo "SKIP latest-Tag: main-HEAD ist ${HEAD_SHA}, nicht ${SHA} (neuerer Merge uebernimmt)."
+          else
+            git tag -f latest FETCH_HEAD
+            git push -q -f origin refs/tags/latest
+            echo "latest -> ${SHA}"
+          fi
+          echo "Release ${TAG} komplett: Tag + Release + Image-Aliasse + latest -> ${SHA}"

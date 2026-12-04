@@ -1,2 +1,13 @@
-charts/
 .git
+docs/
+mkdocs.yml
+.pages.yml
+.releaserc.yml
+.commitlintrc.json
+.trivyignore
+.gitea/
+ssh-reverse-tunnel/
+*.md
+LICENSE
+renovate.json
+.idea

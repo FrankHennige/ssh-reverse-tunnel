@@ -135,21 +135,23 @@ not in the cluster. Treat it as an optional extra, not as a control.
 
 ## Pod hardening
 
-The image runs as **root** because the script writes to `/root/.ssh`. Until
-that changes, enforce what still makes sense in your GitOps layer:
+The image runs as **root** because the script writes to `/root/.ssh`. The
+chart therefore ships the hardening that does not depend on the user:
 
 ```yaml
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
 securityContext:
   allowPrivilegeEscalation: false
   capabilities:
     drop: ["ALL"]
-  seccompProfile:
-    type: RuntimeDefault
 ```
 
 `autossh`/`ssh` need no capabilities, no privilege escalation and no writable
 root filesystem outside `/root/.ssh` and `/tmp` — if you set
-`readOnlyRootFilesystem: true`, mount `emptyDir` volumes at those two paths.
+`readOnlyRootFilesystem: true` (via `securityContext`), mount `emptyDir`
+volumes at those two paths.
 
 Egress should be restricted to what the tunnel needs:
 
