@@ -170,6 +170,10 @@ build on every pull request; see
 [Development](https://docs.hennige-it.de/ssh-reverse-tunnel/development/) for
 the local workflow.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for commit conventions and the PR
+process, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for our community
+standards.
+
 ## License
 
 [MIT](LICENSE) © 2026 Hennige-IT
