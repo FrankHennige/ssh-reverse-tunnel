@@ -38,7 +38,7 @@ jobs:
   version:
     runs-on: ubuntu-latest
     container:
-      image: frankhennige/ci:1.7.0@sha256:7fe0a7a4ab46c008f1b45b43f4ca97455dbe19199d202e5677f1d2428e1fdb22
+      image: frankhennige/ci:1.7.2@sha256:36ef64b05e8467d7a55cfc5681b3a0b91b91ea13b85ddde1dd45f359d6b97eae
     outputs:
       version: ${{ steps.capture.outputs.version }}
     steps:
@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [version]
     container:
-      image: frankhennige/ci:1.7.0@sha256:7fe0a7a4ab46c008f1b45b43f4ca97455dbe19199d202e5677f1d2428e1fdb22
+      image: frankhennige/ci:1.7.2@sha256:36ef64b05e8467d7a55cfc5681b3a0b91b91ea13b85ddde1dd45f359d6b97eae
     concurrency:
       group: image-build
       cancel-in-progress: false
@@ -133,7 +133,7 @@ jobs:
     if: "${{ github.event_name == 'pull_request' }}"
     runs-on: ubuntu-latest
     container:
-      image: frankhennige/ci:1.7.0@sha256:7fe0a7a4ab46c008f1b45b43f4ca97455dbe19199d202e5677f1d2428e1fdb22
+      image: frankhennige/ci:1.7.2@sha256:36ef64b05e8467d7a55cfc5681b3a0b91b91ea13b85ddde1dd45f359d6b97eae
     steps:
       - uses: actions/checkout@v7
         with:
@@ -145,7 +145,7 @@ jobs:
     if: "${{ github.event_name == 'pull_request' }}"
     runs-on: ubuntu-latest
     container:
-      image: frankhennige/ci:1.7.0@sha256:7fe0a7a4ab46c008f1b45b43f4ca97455dbe19199d202e5677f1d2428e1fdb22
+      image: frankhennige/ci:1.7.2@sha256:36ef64b05e8467d7a55cfc5681b3a0b91b91ea13b85ddde1dd45f359d6b97eae
     steps:
       - uses: actions/checkout@v7
       - name: "Trivy Misconfiguration (HIGH/CRITICAL blocking; Helm-Chart wird gerendert)"
@@ -158,7 +158,7 @@ jobs:
     if: "${{ github.event_name == 'pull_request' }}"
     runs-on: ubuntu-latest
     container:
-      image: frankhennige/ci:1.7.0@sha256:7fe0a7a4ab46c008f1b45b43f4ca97455dbe19199d202e5677f1d2428e1fdb22
+      image: frankhennige/ci:1.7.2@sha256:36ef64b05e8467d7a55cfc5681b3a0b91b91ea13b85ddde1dd45f359d6b97eae
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck (entrypoint script)
@@ -168,7 +168,7 @@ jobs:
     if: "${{ github.event_name == 'pull_request' }}"
     runs-on: ubuntu-latest
     container:
-      image: frankhennige/ci:1.7.0@sha256:7fe0a7a4ab46c008f1b45b43f4ca97455dbe19199d202e5677f1d2428e1fdb22
+      image: frankhennige/ci:1.7.2@sha256:36ef64b05e8467d7a55cfc5681b3a0b91b91ea13b85ddde1dd45f359d6b97eae
     steps:
       - uses: actions/checkout@v7
       - name: Helm lint + render
@@ -181,7 +181,7 @@ jobs:
     if: "${{ github.event_name == 'pull_request' }}"
     runs-on: ubuntu-latest
     container:
-      image: frankhennige/ci:1.7.0@sha256:7fe0a7a4ab46c008f1b45b43f4ca97455dbe19199d202e5677f1d2428e1fdb22
+      image: frankhennige/ci:1.7.2@sha256:36ef64b05e8467d7a55cfc5681b3a0b91b91ea13b85ddde1dd45f359d6b97eae
     steps:
       - uses: actions/checkout@v7
         with:
@@ -231,7 +231,7 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     container:
-      image: frankhennige/ci:1.7.0@sha256:7fe0a7a4ab46c008f1b45b43f4ca97455dbe19199d202e5677f1d2428e1fdb22
+      image: frankhennige/ci:1.7.2@sha256:36ef64b05e8467d7a55cfc5681b3a0b91b91ea13b85ddde1dd45f359d6b97eae
     env:
       GITEA_URL: https://git.hennige-it.de
       REPO: Hennige-IT/ssh-reverse-tunnel
