@@ -6,3 +6,8 @@
 # A non-root image needs a writable HOME plus fsGroup/defaultMode changes to
 # the Secret volume — tracked as a follow-up, not a regression to block on.
 DS-0002
+
+# readOnlyRootFilesystem: the start script copies the mounted key into
+# /root/.ssh at startup (same root-user constraint as DS-0002). Revisit
+# together with the non-root image follow-up.
+KSV-0014
