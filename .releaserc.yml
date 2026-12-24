@@ -18,6 +18,33 @@ plugins:
           release: patch
         - type: ci
           release: patch
-  - "@semantic-release/release-notes-generator"
+  # Preset + eigene types-Liste (ssh-reverse-tunnel#94, Ursprung Shop#690 —
+  # Frank: Option A, 1:1 wie Shop PR #691 / Clusters PR #700).
+  # Der Default-Writer renderte nur feat/fix/perf/revert — chore(deps)- und
+  # ci-Commits, die oben per releaseRules ein Patch-Release triggern, wurden
+  # verworfen. Folge: Releases, die nur aus Renovate-/CI-Commits bestehen
+  # (Normalfall), enthielten nur die Header-Zeile (Compare-Link) — dry-run
+  # verifiziert. Chore nur mit Scope deps (findTypeEntry vergleicht den Scope
+  # exakt), andere chore-Commits bleiben wie bisher verworfen; effect bewusst
+  # weggelassen (Default 'bump' != 'hidden' = wird gerendert).
+  # Verifikation des Notes-Effekts im CI: der version-Job laeuft nur auf push
+  # auf main — der Effekt ist beim ersten main-Push nach dem Merge sichtbar.
+  - - "@semantic-release/release-notes-generator"
+    - preset: "conventionalcommits"
+      presetConfig:
+        types:
+          - type: "feat"
+            section: "✨ Features"
+          - type: "fix"
+            section: "🐛 Bug Fixes"
+          - type: "perf"
+            section: "⚡ Performance Improvements"
+          - type: "revert"
+            section: "⏪ Reverts"
+          - type: "chore"
+            scope: "deps"
+            section: "📦 Dependencies"
+          - type: "ci"
+            section: "👷 CI"
   - - "./.gitea/scripts/capture-next-release.js"
     - dir: release-next
